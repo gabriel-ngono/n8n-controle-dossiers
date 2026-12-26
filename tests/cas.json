@@ -1,0 +1,8 @@
+[
+  {"fichier": "dossier_incomplet.txt", "pieces": ["devis_pompe_a_chaleur.pdf"], "statut": "INCOMPLET", "manquants": ["dernier avis d'imposition"]},
+  {"fichier": "dossier_complet.txt", "pieces": ["devis_isolation.pdf", "avis_imposition_2026.pdf"], "statut": "COMPLET", "manquants": []},
+  {"fichier": "dossier_sans_telephone.txt", "pieces": ["avis_imposition_2026.pdf"], "statut": "INCOMPLET", "manquants": ["téléphone", "devis de l'installateur"]},
+  {"fichier": "dossier_fenetres.txt", "pieces": ["devis_fenetres.pdf", "avis_imposition_2026.pdf"], "statut": "COMPLET", "manquants": []},
+  {"fichier": "dossier_chauffe_eau.txt", "pieces": [], "statut": "INCOMPLET", "manquants": ["adresse", "devis de l'installateur", "dernier avis d'imposition"]},
+  {"fichier": "dossier_vague.txt", "pieces": [], "statut": "INCOMPLET", "manquants": ["nom", "téléphone", "adresse", "type de travaux", "devis de l'installateur", "dernier avis d'imposition"]}
+]

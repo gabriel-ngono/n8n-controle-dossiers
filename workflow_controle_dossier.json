@@ -1,0 +1,159 @@
+{
+  "name": "Contrôle de complétude d'un dossier client (IA locale)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "controle-dossier",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1",
+      "name": "1. Réception de la demande",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "controle-dossier"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'llama3.2:3b', format: 'json', stream: false, options: { temperature: 0 }, prompt: \"Tu extrais des informations d'une demande client pour un dossier d'aide à la rénovation énergétique. Réponds UNIQUEMENT en JSON avec exactement ces clés : nom, telephone, adresse, type_travaux. Mets null si l'information est absente. N'invente rien.\\n\\nDemande :\\n\" + $json.body.texte }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a2",
+      "name": "2. Extraction par LLM (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 3. Contrôle de complétude : règles fixes (fiables) appliquées au résultat du LLM\nconst demande = $('1. Réception de la demande').first().json.body;\nlet infos = {};\ntry { infos = JSON.parse($input.first().json.response); } catch (e) { infos = {}; }\n\nconst champsObligatoires = { nom: 'nom', telephone: 'téléphone', adresse: 'adresse', type_travaux: 'type de travaux' };\nconst piecesObligatoires = { devis: 'devis de l\\'installateur', avis_imposition: 'dernier avis d\\'imposition' };\n\nconst champsManquants = Object.entries(champsObligatoires)\n  .filter(([cle]) => !infos[cle] || String(infos[cle]).trim() === '')\n  .map(([, libelle]) => libelle);\nconst pieces = (demande.pieces || []).map(p => String(p).toLowerCase());\nconst piecesManquantes = Object.entries(piecesObligatoires)\n  .filter(([cle]) => !pieces.some(p => p.includes(cle.replace('_', ''))  || p.includes(cle)))\n  .map(([, libelle]) => libelle);\n\nconst manquants = [...champsManquants, ...piecesManquantes];\nconst complet = manquants.length === 0;\nconst prenom = (infos.nom || '').split(' ')[0] || '';\nconst relance = complet ? null :\n  `Bonjour ${prenom},\\n\\nMerci pour votre demande. Pour compléter votre dossier, il nous manque encore : ${manquants.join(\", \")}.\\n\\nPouvez-vous nous transmettre ${manquants.length > 1 ? 'ces éléments' : 'cet élément'} en réponse à ce message ?\\n\\nBien cordialement,\\nL'équipe opérations`;\n\nreturn [{ json: {\n  statut: complet ? 'COMPLET' : 'INCOMPLET',\n  informations_extraites: infos,\n  elements_manquants: manquants,\n  brouillon_de_relance: relance,\n  a_valider_par_un_humain: true,\n  controle_le: new Date().toISOString()\n} }];"
+      },
+      "id": "a3",
+      "name": "3. Contrôle de complétude + brouillon de relance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "a4",
+      "name": "4. Réponse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "options": {
+          "fileName": "={{ 'controle_' + $json.controle_le.replace(/[:.]/g, '-') + '.json' }}"
+        }
+      },
+      "id": "a5",
+      "name": "5. Mise en forme du journal",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "={{ 'C:/n8n-controle-dossiers/suivi/' + $binary.data.fileName }}",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "a6",
+      "name": "6. Écriture dans le journal de suivi",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "1. Réception de la demande": {
+      "main": [
+        [
+          {
+            "node": "2. Extraction par LLM (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Extraction par LLM (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "3. Contrôle de complétude + brouillon de relance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Contrôle de complétude + brouillon de relance": {
+      "main": [
+        [
+          {
+            "node": "4. Réponse",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "5. Mise en forme du journal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Mise en forme du journal": {
+      "main": [
+        [
+          {
+            "node": "6. Écriture dans le journal de suivi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "id": "m8eJHgSFCnL9UX9X"
+}

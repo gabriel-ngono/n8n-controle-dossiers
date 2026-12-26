@@ -1,0 +1,4 @@
+suivi/*.json
+tableau_de_bord.html
+.n8n_data/
+__pycache__/
